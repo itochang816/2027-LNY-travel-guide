@@ -1,0 +1,36 @@
+name: Sync 2027 LNY Travel Guide from Google Drive
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download latest index.html from Google Drive
+        run: |
+          FILE_ID="1vEjREa5zj7iMpUqXl6DgFxVPvQh9ZZRz"
+          curl -fsSL "https://drive.google.com/uc?export=download&id=${FILE_ID}" -o index.new.html
+          grep -qi "<!DOCTYPE html>" index.new.html || (echo "Error: Downloaded file is not valid HTML. Check Google Drive sharing permission." && exit 1)
+          grep -q "臭埊一家" index.new.html || (echo "Error: Missing expected content marker." && exit 1)
+          mv index.new.html index.html
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet index.html; then
+            echo "No changes to index.html"
+            exit 0
+          fi
+          git add index.html
+          git commit -m "chore: auto-sync index.html from Google Drive"
+          git push
